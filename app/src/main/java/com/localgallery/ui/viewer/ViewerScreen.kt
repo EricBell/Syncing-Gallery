@@ -80,6 +80,7 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.widget.VideoView
 import com.localgallery.data.MediaItem
+import com.localgallery.data.folderNameOf
 import com.localgallery.data.local.MediaMetadata
 import com.localgallery.ui.details.DetailsSheet
 import com.localgallery.ui.gallery.MediaImage
@@ -105,7 +106,7 @@ fun ViewerScreen(
     onDelete: (MediaItem) -> Unit,
     onMove: (MediaItem) -> Unit,
     /** The album "Move to" goes to, or null before one has been chosen. */
-    currentAlbumName: String?,
+    currentAlbum: String?,
     onChangeAlbum: (MediaItem) -> Unit,
     loadMetadata: suspend (MediaItem) -> MediaMetadata?,
     modifier: Modifier = Modifier,
@@ -124,6 +125,7 @@ fun ViewerScreen(
     var detailsFor by remember { mutableStateOf<MediaItem?>(null) }
 
     val current = items[pagerState.currentPage.coerceIn(0, items.lastIndex)]
+    val currentAlbumName = currentAlbum?.let { folderNameOf(it) }
 
     Box(modifier.fillMaxSize().background(Color.Black)) {
         HorizontalPager(
@@ -180,9 +182,10 @@ fun ViewerScreen(
                 )
                 if (currentAlbumName != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { onMove(current) }, modifier = Modifier.weight(1f, fill = false)) {
+                        val there = current.relativePath == currentAlbum
+                        TextButton(onClick = { onMove(current) }, enabled = !there, modifier = Modifier.weight(1f, fill = false)) {
                             Text(
-                                "Move to \"$currentAlbumName\"",
+                                if (there) "In \"$currentAlbumName\"" else "Move to \"$currentAlbumName\"",
                                 maxLines = 1,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             )

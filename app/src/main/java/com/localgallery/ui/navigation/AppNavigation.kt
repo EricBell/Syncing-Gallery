@@ -439,7 +439,7 @@ fun GalleryApp(
                 onClose = { viewerHash = null },
                 onDelete = { pendingEdit = PendingEdit(move = false, hashes = setOf(it.contentHash), fromViewer = true) },
                 onMove = { moveToCurrent(setOf(it.contentHash), true) },
-                currentAlbumName = currentAlbumName,
+                currentAlbum = currentAlbum,
                 onChangeAlbum = { pendingEdit = PendingEdit(move = true, hashes = setOf(it.contentHash), fromViewer = true) },
                 loadMetadata = viewModel::metadata,
             )

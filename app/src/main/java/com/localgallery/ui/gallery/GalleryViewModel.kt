@@ -63,7 +63,11 @@ data class GalleryUiState(
 }
 
 /** The result of a move into an album. [move] is set when there is something to undo. */
-data class MoveNotice(val text: String, val move: AlbumMove? = null, val previousAlbum: String? = null)
+data class MoveNotice(val text: String, val move: AlbumMove? = null, val previousAlbum: String? = null) {
+    /** A move that changed nothing (a second tap, say) must not take away the Undo of the one before it. */
+    fun keepingUndo(last: MoveNotice?): MoveNotice =
+        if (move == null && last?.move != null) copy(move = last.move, previousAlbum = last.previousAlbum) else this
+}
 
 /** A move waiting for the user to say whether the album it goes into should be synced. */
 data class SyncQuestion(val hashes: Set<String>, val path: String)
@@ -446,7 +450,7 @@ class GalleryViewModel(
                 append(" (Moving files other apps created needs All files access in Menu.)")
             }
         }.trim()
-        moveNoticeFlow.value = MoveNotice(text, move.takeIf { outcome.moved > 0 }, previous)
+        moveNoticeFlow.value = MoveNotice(text, move.takeIf { outcome.moved > 0 }, previous).keepingUndo(moveNoticeFlow.value)
         if (outcome.moved > 0) flushEdit()
     }
 
