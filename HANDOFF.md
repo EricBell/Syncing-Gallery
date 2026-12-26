@@ -1,6 +1,6 @@
 # Syncing-Gallery: handoff
 
-Updated 2026-12-26, after PR #68. `master` is at `b90aba4` before this update, app version **1.17.0**. All five milestones in `CLAUDE.md` are built and **there are no open issues**. The repo is `EricBell/Syncing-Gallery`. Read `CLAUDE.md` first: it holds the architecture rules, the data contract, the versioning rules and the milestone plan. This file records what has happened since, what is verified, and what comes next.
+Updated 2026-12-26, after PR #72. `master` is at `3741873` before this update, app version **1.19.0**. All five milestones in `CLAUDE.md` are built and **there are no open issues**. The repo is `EricBell/Syncing-Gallery`. Read `CLAUDE.md` first: it holds the architecture rules, the data contract, the versioning rules and the milestone plan. This file records what has happened since, what is verified, and what comes next.
 
 ## What the app is
 
@@ -51,7 +51,9 @@ A native Android gallery (Kotlin, Compose, Material 3) for one person's phone an
 | 63 | Mismatched file type looked like a name conflict (PR #62, 1.14.1) | merged, **confirmed**: 21 videos then downloaded, 0 problems |
 | 64 | Folder buttons on the mode drop-down's line (PR #65, 1.15.0) | merged; seen on the tablet, not on a phone |
 | 66 | Preview and confirm before a sync moves many files (PR #67, 1.16.0) | merged, installed on the old phone; the dialog and pill have **not** been tried on a device |
-| 46, 42 | Albums: create, rename, delete and move (PR #68, 1.17.0); #42 was the owner's original list | merged; **not installed or tried on any device** |
+| 46, 42 | Albums: create, rename, delete and move (PR #68, 1.17.0); #42 was the owner's original list | merged; album Rename, Move and Delete **not yet tried** |
+| 69 | Move to albums: one picker, a remembered current album, Undo (PR #70, 1.18.2) | merged; new album, one-tap move and **Undo confirmed on the tablet** (also back into a `SdCardBackUp/` folder) |
+| 71 | Album picker lists every album and searches by name (PR #72, 1.19.0) | merged, installed on the new phone; **not yet confirmed in use** |
 
 ## Open issues
 
@@ -59,8 +61,9 @@ None.
 
 ## Current state (2026-12-26)
 
-- **The new phone is the source of truth** for the new NAS share. It is still on 1.5.0, so it has none of the features from #44 onwards, including the move preview and album editing. It has not been recorded that Check NAS was run on the new share.
-- **The tablet is set up again** and is the test device, on 1.15.0 (nothing newer installed): library 5,832, last logged sync 21 changes and 0 problems, no name conflicts open.
+- **The new phone is the source of truth** for the new NAS share (the owner's "bb phone"). It is on 1.19.0. Check NAS ran there on 2026-12-26: nothing to re-upload, nothing missing, no unknown files. Its first sync after updating held 26 deletes (videos deleted on the tablet that morning); the owner's phone confirmed them, and they are in the NAS `.trash/`.
+- **A test album "cadet test"** (`Pictures/cadet test/`) holds one photo from `SdCardBackUp/oldDCIM/Doris retirement luncheon/`; the owner means to move it back with the new picker.
+- **The tablet is the test device**, on 1.18.2: library 5,834.
 - **Updating the phones** installs over the old version and keeps data. The new phone records some `.MOV` and `.3gp` videos as `video/mp4`; that is now handled on download.
 - **Duplicates:** three copies of one video were matched and two deleted (they are in the NAS `.trash/`). Remove duplicates no longer lists unrelated videos.
 - **NAS cleanup, later:** the owner intends to remove the old share and rename the new one. First check the old share for files the new one lacks, rename it out of the way before deleting it, then change the address on each device. A rename has not been tested with the app.
@@ -79,7 +82,7 @@ The current machine is Linux (Pop!_OS):
 ```bash
 export JAVA_HOME=/usr/lib/jvm/zulu-21-amd64
 export ANDROID_HOME=$HOME/Android/Sdk
-./gradlew assembleDebug testDebugUnitTest   # 333 tests, all passing
+./gradlew assembleDebug testDebugUnitTest   # 339 tests, all passing
 ./gradlew --stop
 ```
 
@@ -92,8 +95,8 @@ Stack: Gradle 9.9.4, AGP 9.5.3, Kotlin 2.5.0, compileSdk 37 (minor 2) and target
 | Device | Details | Version |
 |---|---|---|
 | Phone (old) | Samsung SM_S911U1 | 1.16.0 |
-| Phone (new, 2026-12-25) | Samsung SM_S911B, Android 17 | 1.5.0 |
-| Tablet | Lenovo TB361FU, Android 16 | 1.15.0 |
+| Phone (new, 2026-12-25) | Samsung SM_S911B, Android 17 | 1.19.0 |
+| Tablet | Lenovo TB361FU, Android 16 | 1.18.2 |
 
 - Use `~/Android/Sdk/platform-tools/adb` (the system `adb` is older). All three are paired with this machine over **wireless debugging**. `adb mdns services` shows each device's current address and connect port. Pairing again needs the port and 6-digit code from the pairing dialog.
 - Install with `adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk` and check `dumpsys package com.localgallery | grep versionName`.
@@ -116,7 +119,8 @@ The WebDAV service is on **HTTPS port 5001**, and the address needs a shared fol
 ## Features added since 1.8.0
 
 - **Albums tab:** sort by name (default) or date created (the oldest item's date), saved in the `view_settings` DataStore; "Jump to album" scrolls to a name prefix (`ui/folders/AlbumSorting.kt`).
-- **Album editing** (`data/AlbumEdits.kt`: pure `AlbumEdits` and `AlbumEditor`; `ui/folders/AlbumDialogs.kt`): the Albums tab has New album and a menu on each album with Rename, Move and Delete, all including subfolders. New albums go under `Pictures/`: name it, then pick photos on the Pictures tab. Rename and move go through `GalleryRepository.moveItems`, so sync sends `MOVE` and the move limit does not hold them on this device. Delete uses the normal delete flow. Folders to sync follows the album, keeping the old entry while a delete or an unmoved file is still under it; a new album is ticked if any chosen photo was synced. `DCIM/`, `Pictures/` and `Movies/` cannot be changed, folders outside them can only be deleted, albums are never merged, and limited photo access sends the user to app settings instead.
+- **Album editing** (`data/AlbumEdits.kt`: pure `AlbumEdits` and `AlbumEditor`; `ui/folders/AlbumDialogs.kt`): the Albums tab has a menu on each album with Rename, Move and Delete, all including subfolders. New albums go under `Pictures/` and are made from a selection (below). Rename and move go through `GalleryRepository.moveItems`, so sync sends `MOVE` and the move limit does not hold them on this device. Delete uses the normal delete flow. Folders to sync follows the album, keeping the old entry while a delete or an unmoved file is still under it; a new album is ticked if any chosen photo was synced. `DCIM/`, `Pictures/` and `Movies/` cannot be changed, folders outside them can only be deleted, albums are never merged, and limited photo access sends the user to app settings instead.
+- **Move to album** (`AlbumEditor.moveInto` and `undo`, `AlbumPickerDialog`): select files or open one, then **Move to album**: pick by name or cover, or New album. The chosen album is remembered (`view_settings`) and offered as one-tap **Move to "name"** with **Change album**. A bar at the bottom offers Undo until dismissed or the next real move; Undo is not kept across restarts. Moving synced files into an unsynced existing album asks first. With All files access every album is listed and searchable; without it only folders Android allows. Copy was left out on purpose: identical files are one item (`CLAUDE.md` rule 2).
 - **Pictures toolbar:** one line with the mode drop-down, folder buttons and menu. Modes (`GalleryMode`): **Manage** (Move, Delete, Details, Check duplicates; the default every start), **Compare** (Compare, Details, Check duplicates) and **Share** (Share, Details).
 - **Compare** (`ui/compare/CompareScreen`): 2 to 4 items, linked zoom for photos, muted video playback.
 - **Remove duplicates** (menu in Compare mode): extra copies identical by full SHA-256 are removed permanently from the device after confirmation; records, the NAS and the other device are untouched. It refuses to run without All files or photo-location access.
@@ -172,17 +176,17 @@ All sync logic is in `sync/`. UI never touches Room, MediaStore or OkHttp.
 
 - **Real phone and NAS:** NAS settings and certificate pinning, test connection, folder selection, upload (the log showed 1626 changes and no problems on 2026-12-24).
 - **Real tablet and NAS (1.3.0 to 1.5.0):** install, NAS setup on port 5001, a large upload, Stop from the app and Resume, three simultaneous upload connections, repair of seven out-of-date records. About 4,200 actions of that upload were still to run when this was written.
-- **Unit tests (333, all passing):** album editing, the move limit and preview, album sorting, gallery modes, duplicate removal and fingerprint matching, sync progress labels, name conflicts and download types, plus the sync rules in `CLAUDE.md`, scope, Check NAS, delete and move, restore, NAS full, status pill and log, NAS folder listing, Select all, Stop (including after a restart), cut-off upload repair, parallel uploads, out-of-date record repair, and the Details lines.
+- **Unit tests (339, all passing):** album editing, moving into albums, Undo and picker search, the move limit and preview, album sorting, gallery modes, duplicate removal and fingerprint matching, sync progress labels, name conflicts and download types, plus the sync rules in `CLAUDE.md`, scope, Check NAS, delete and move, restore, NAS full, status pill and log, NAS folder listing, Select all, Stop (including after a restart), cut-off upload repair, parallel uploads, out-of-date record repair, and the Details lines.
 - **Emulator against a stand-in WebDAV server (before Milestone 4):** first sync, downloads, moves, deletes through the fuse, screen lock and dropped connection, Check NAS.
 - **Since 1.8.0, confirmed on the tablet:** Check duplicates, delete reaching the NAS trash, the likely-duplicates list, the mismatched-type downloads, the one-line toolbar.
-- **Not yet checked on a device:** Compare zoom and video playback; exact duplicate removal; the three name-conflict choices; the image/video sync label; albums sort and jump with the keyboard up; the move preview dialog and its pill; all the album screens (New album, Rename, Move, Delete); the toolbar on a phone; Stop from the notification; how the real NAS treats a cut-off upload; downloading a NAS-only folder to a second device; NAS-full alert (does the QNAP answer 507?); delete, move and Recently deleted restore on the real NAS; the worker resuming by itself; Check NAS in detail.
+- **Not yet checked on a device:** Compare zoom and video playback; exact duplicate removal; the three name-conflict choices; the image/video sync label; albums sort and jump with the keyboard up; the move preview dialog and its pill; album Rename, Move and Delete; the album picker's search and the full album list; the sync question for an unsynced album; the toolbar on a phone; Stop from the notification; how the real NAS treats a cut-off upload; downloading a NAS-only folder to a second device; NAS-full alert (does the QNAP answer 507?); delete, move and Recently deleted restore on the real NAS; the worker resuming by itself; Check NAS in detail.
 
 ## Suggested next steps
 
-1. Install 1.17.0 when the owner asks (the tablet first) and try New album, Rename, Move and Delete on a few photos. Then check the same change arrives on the NAS without re-uploading.
+1. Confirm the 1.19.0 picker on the new phone; try album Rename, Move and Delete on a few photos.
 2. Try the move preview: move more than 10 files between synced folders outside the app, sync, and choose Not now.
 3. Try the name-conflict choices on a real clash, starting with Keep both.
-4. Run Menu > Check NAS on the new phone, then do the NAS cleanup.
+4. Do the NAS cleanup (Check NAS has now run clean on the new phone).
 5. Issues worth writing when the owner wants them (none written): block sync when the address has no share name and fix that 403 message; keep a full record of each run's moves.
 6. Before any more upload speed work, find out how the NAS is connected and check its link speed, CPU and disk during an upload.
 7. Smaller follow-ups: a clearer message for HTTP 501, the out-of-date text on the NAS settings screen ("syncing arrives in a later update"), an Undo after deleting, a warning when a move leaves the sync scope, a repair for the restore index-write edge case, a full-hash check before upload.
