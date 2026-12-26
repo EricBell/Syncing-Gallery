@@ -42,8 +42,14 @@ private const val OTHER_DEVICE_NOTE =
 
 /** Asks for an album name: a new album when [from] is null, otherwise a new name for [from]. */
 @Composable
-fun AlbumNameDialog(from: Album?, library: List<MediaItem>, onDone: (path: String) -> Unit, onCancel: () -> Unit) {
-    var name by remember { mutableStateOf(from?.name.orEmpty()) }
+fun AlbumNameDialog(
+    from: Album?,
+    library: List<MediaItem>,
+    onDone: (path: String) -> Unit,
+    onCancel: () -> Unit,
+    typed: String = "",
+) {
+    var name by remember { mutableStateOf(from?.name ?: typed) }
     val parent = from?.let { AlbumEdits.parentOf(it.relativePath) } ?: AlbumEdits.NEW_ALBUM_ROOT
     val path = AlbumEdits.child(parent, name)
     val unchanged = from != null && path == from.relativePath
@@ -123,41 +129,64 @@ fun MoveAlbumDialog(album: Album, albums: List<Album>, library: List<MediaItem>,
     )
 }
 
-/** Which album to move [chosen] into: one of those Android allows for them, or a new one. */
+/**
+ * Which album to move [chosen] into, or a new one. With All files access ([anyFolder]) every album is offered;
+ * without it, only those in folders Android lets these items into.
+ */
 @Composable
-fun AlbumPickerDialog(chosen: List<MediaItem>, albums: List<Album>, library: List<MediaItem>, onPick: (path: String) -> Unit, onCancel: () -> Unit) {
+fun AlbumPickerDialog(
+    chosen: List<MediaItem>,
+    albums: List<Album>,
+    library: List<MediaItem>,
+    anyFolder: Boolean,
+    onPick: (path: String) -> Unit,
+    onCancel: () -> Unit,
+) {
     var naming by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
     if (naming) {
-        AlbumNameDialog(from = null, library = library, onDone = onPick, onCancel = { naming = false })
+        AlbumNameDialog(from = null, library = library, onDone = onPick, onCancel = { naming = false }, typed = query.trim())
         return
     }
-    val places = remember(albums, chosen) {
+    val places = remember(albums, chosen, anyFolder) {
         val roots = MoveTargets.allowedRoots(chosen)
-        sortAlbums(albums.filter { MoveTargets.isAllowed(it.relativePath, roots) }, AlbumSort.NAME)
+        val open = albums.filter { it.relativePath.isNotEmpty() && (anyFolder || MoveTargets.isAllowed(it.relativePath, roots)) }
+        sortAlbums(open, AlbumSort.NAME)
     }
+    val found = remember(places, query) { searchAlbums(places, query) }
     val parents = remember(albums) { parentLabels(albums) }
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text(if (chosen.size == 1) "Move 1 item to…" else "Move ${chosen.size} items to…") },
         text = {
-            LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                item {
-                    Text(
-                        "+ New album",
-                        fontSize = 16.sp,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.fillMaxWidth().clickable { naming = true }.padding(vertical = 12.dp),
-                    )
+            Column {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    placeholder = { Text("Find an album") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    "+ New album",
+                    fontSize = 16.sp,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth().clickable { naming = true }.padding(vertical = 12.dp),
+                )
+                if (found.isEmpty() && query.isNotBlank()) {
+                    Text("No album has \"${query.trim()}\" in its name.", color = GalleryColors.Dim, fontSize = 13.sp)
                 }
-                items(places, key = { it.relativePath }) { album ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable { onPick(album.relativePath) }.padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        MediaImage(album.cover.uri, null, Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)))
-                        Column(Modifier.padding(start = 12.dp)) {
-                            Text(album.name, fontSize = 15.sp)
-                            parents[album.relativePath]?.let { Text(it, fontSize = 13.sp, color = GalleryColors.Dim) }
+                LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                    items(found, key = { it.relativePath }) { album ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onPick(album.relativePath) }.padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            MediaImage(album.cover.uri, null, Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)))
+                            Column(Modifier.padding(start = 12.dp)) {
+                                Text(album.name, fontSize = 15.sp)
+                                parents[album.relativePath]?.let { Text(it, fontSize = 13.sp, color = GalleryColors.Dim) }
+                            }
                         }
                     }
                 }

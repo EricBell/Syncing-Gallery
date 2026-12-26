@@ -256,7 +256,7 @@ fun GalleryApp(
     fun moveToCurrent(hashes: Set<String>, fromViewer: Boolean) {
         val roots = MoveTargets.allowedRoots(library.filter { it.contentHash in hashes })
         val target = currentAlbum
-        if (target != null && MoveTargets.isAllowed(target, roots)) {
+        if (target != null && (allFilesGranted || MoveTargets.isAllowed(target, roots))) {
             move(hashes, target, fromViewer)
         } else {
             pendingEdit = PendingEdit(move = true, hashes = hashes, fromViewer = fromViewer)
@@ -568,6 +568,7 @@ fun GalleryApp(
                 chosen = library.filter { it.contentHash in edit.hashes },
                 albums = albums,
                 library = library,
+                anyFolder = allFilesGranted,
                 onPick = { path ->
                     pendingEdit = null
                     move(edit.hashes, path, edit.fromViewer)
