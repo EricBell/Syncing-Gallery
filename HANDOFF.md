@@ -53,7 +53,7 @@ A native Android gallery (Kotlin, Compose, Material 3) for one person's phone an
 | 66 | Preview and confirm before a sync moves many files (PR #67, 1.16.0) | merged, installed on the old phone; the dialog and pill have **not** been tried on a device |
 | 46, 42 | Albums: create, rename, delete and move (PR #68, 1.17.0); #42 was the owner's original list | merged; album Rename, Move and Delete **not yet tried** |
 | 69 | Move to albums: one picker, a remembered current album, Undo (PR #70, 1.18.2) | merged; new album, one-tap move and **Undo confirmed on the tablet** (also back into a `SdCardBackUp/` folder) |
-| 71 | Album picker lists every album and searches by name (PR #72, 1.19.0) | merged, installed on the new phone; **not yet confirmed in use** |
+| 71 | Album picker lists every album and searches by name (PR #72, 1.19.0) | merged, installed on the new phone and the tablet; **not yet confirmed in use** |
 
 ## Open issues
 
@@ -63,7 +63,7 @@ None.
 
 - **The new phone is the source of truth** for the new NAS share (the owner's "bb phone"). It is on 1.19.0. Check NAS ran there on 2026-12-26: nothing to re-upload, nothing missing, no unknown files. Its first sync after updating held 26 deletes (videos deleted on the tablet that morning); the owner's phone confirmed them, and they are in the NAS `.trash/`.
 - **A test album "cadet test"** (`Pictures/cadet test/`) holds one photo from `SdCardBackUp/oldDCIM/Doris retirement luncheon/`; the owner means to move it back with the new picker.
-- **The tablet is the test device**, on 1.18.2: library 5,834.
+- **The tablet is the test device**, on 1.19.0 (installed from `master`, not yet opened): library 5,834.
 - **Updating the phones** installs over the old version and keeps data. The new phone records some `.MOV` and `.3gp` videos as `video/mp4`; that is now handled on download.
 - **Duplicates:** three copies of one video were matched and two deleted (they are in the NAS `.trash/`). Remove duplicates no longer lists unrelated videos.
 - **NAS cleanup, later:** the owner intends to remove the old share and rename the new one. First check the old share for files the new one lacks, rename it out of the way before deleting it, then change the address on each device. A rename has not been tested with the app.
@@ -96,7 +96,7 @@ Stack: Gradle 9.9.4, AGP 9.5.3, Kotlin 2.5.0, compileSdk 37 (minor 2) and target
 |---|---|---|
 | Phone (old) | Samsung SM_S911U1 | 1.16.0 |
 | Phone (new, 2026-12-25) | Samsung SM_S911B, Android 17 | 1.19.0 |
-| Tablet | Lenovo TB361FU, Android 16 | 1.18.2 |
+| Tablet | Lenovo TB361FU, Android 16 | 1.19.0 |
 
 - Use `~/Android/Sdk/platform-tools/adb` (the system `adb` is older). All three are paired with this machine over **wireless debugging**. `adb mdns services` shows each device's current address and connect port. Pairing again needs the port and 6-digit code from the pairing dialog.
 - Install with `adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk` and check `dumpsys package com.localgallery | grep versionName`.
@@ -183,7 +183,7 @@ All sync logic is in `sync/`. UI never touches Room, MediaStore or OkHttp.
 
 ## Suggested next steps
 
-1. Confirm the 1.19.0 picker on the new phone; try album Rename, Move and Delete on a few photos.
+1. Confirm the 1.19.0 picker on the new phone or tablet; try album Rename, Move and Delete on a few photos.
 2. Try the move preview: move more than 10 files between synced folders outside the app, sync, and choose Not now.
 3. Try the name-conflict choices on a real clash, starting with Keep both.
 4. Do the NAS cleanup (Check NAS has now run clean on the new phone).
