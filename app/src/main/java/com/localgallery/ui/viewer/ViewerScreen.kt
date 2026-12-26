@@ -46,6 +46,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -79,6 +80,7 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.widget.VideoView
 import com.localgallery.data.MediaItem
+import com.localgallery.data.folderNameOf
 import com.localgallery.data.local.MediaMetadata
 import com.localgallery.ui.details.DetailsSheet
 import com.localgallery.ui.gallery.MediaImage
@@ -103,6 +105,9 @@ fun ViewerScreen(
     onClose: () -> Unit,
     onDelete: (MediaItem) -> Unit,
     onMove: (MediaItem) -> Unit,
+    /** The album "Move to" goes to, or null before one has been chosen. */
+    currentAlbum: String?,
+    onChangeAlbum: (MediaItem) -> Unit,
     loadMetadata: suspend (MediaItem) -> MediaMetadata?,
     modifier: Modifier = Modifier,
 ) {
@@ -120,6 +125,7 @@ fun ViewerScreen(
     var detailsFor by remember { mutableStateOf<MediaItem?>(null) }
 
     val current = items[pagerState.currentPage.coerceIn(0, items.lastIndex)]
+    val currentAlbumName = currentAlbum?.let { folderNameOf(it) }
 
     Box(modifier.fillMaxSize().background(Color.Black)) {
         HorizontalPager(
@@ -135,7 +141,7 @@ fun ViewerScreen(
                     item = item,
                     active = isCurrent,
                     controlsVisible = controlsVisible,
-                    controlsBottomPadding = FilmstripHeight + ActionPillHeight + 40.dp,
+                    controlsBottomPadding = FilmstripHeight + ActionPillHeight + 40.dp + if (currentAlbumName != null) 48.dp else 0.dp,
                     onTap = { controlsVisible = !controlsVisible },
                 )
             } else {
@@ -174,6 +180,19 @@ fun ViewerScreen(
                     currentIndex = pagerState.currentPage,
                     onSelect = { index -> scope.launch { pagerState.animateScrollToPage(index) } },
                 )
+                if (currentAlbumName != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val there = current.relativePath == currentAlbum
+                        TextButton(onClick = { onMove(current) }, enabled = !there, modifier = Modifier.weight(1f, fill = false)) {
+                            Text(
+                                if (there) "In \"$currentAlbumName\"" else "Move to \"$currentAlbumName\"",
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
+                        }
+                        TextButton(onClick = { onChangeAlbum(current) }) { Text("Change album") }
+                    }
+                }
                 ActionPill(
                     onShare = { context.shareMedia(listOf(current)) },
                     onMove = { onMove(current) },
@@ -245,7 +264,7 @@ private fun ActionPill(onShare: () -> Unit, onMove: () -> Unit, onDelete: () -> 
                 Icon(GalleryIcons.Share, contentDescription = "Share", modifier = Modifier.size(28.dp))
             }
             IconButton(onClick = onMove) {
-                Icon(GalleryIcons.Folder, contentDescription = "Move to folder", modifier = Modifier.size(28.dp))
+                Icon(GalleryIcons.Folder, contentDescription = "Move to album", modifier = Modifier.size(28.dp))
             }
             IconButton(onClick = onDelete) {
                 Icon(GalleryIcons.Delete, contentDescription = "Delete", modifier = Modifier.size(28.dp))
