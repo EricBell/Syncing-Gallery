@@ -43,6 +43,15 @@ fun jumpIndex(albums: List<Album>, query: String): Int {
     return albums.indexOfFirst { it.name.startsWith(prefix, ignoreCase = true) }
 }
 
+/** Albums whose name contains [query], ignoring case; those starting with it come first, each kept in order. */
+fun searchAlbums(albums: List<Album>, query: String): List<Album> {
+    val text = query.trim()
+    if (text.isEmpty()) return albums
+    val (starting, others) = albums.filter { it.name.contains(text, ignoreCase = true) }
+        .partition { it.name.startsWith(text, ignoreCase = true) }
+    return starting + others
+}
+
 /** For albums that share a name, the parent folder of each (keyed by path), to tell them apart. */
 fun parentLabels(albums: List<Album>): Map<String, String> =
     albums.groupBy { it.name.lowercase() }
