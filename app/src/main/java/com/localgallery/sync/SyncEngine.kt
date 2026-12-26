@@ -11,6 +11,7 @@ import com.localgallery.data.local.MediaDao
 import com.localgallery.data.local.MediaEntity
 import com.localgallery.data.local.MediaStoreSource
 import com.localgallery.data.local.MediaSyncState
+import com.localgallery.data.local.ScannedMedia
 import com.localgallery.data.remote.ManifestCodec
 import com.localgallery.data.remote.ManifestDto
 import com.localgallery.data.remote.ManifestItem
@@ -492,6 +493,8 @@ class SyncEngine(
             is Fetched.Fail -> return fetched.outcome
         }
 
+        repairDates(manifest, options.scope, onProgress)
+
         // Read before the rows, so an approval added while this run plans is never mistaken for a stale one.
         val approvedBefore = repository.moveApprovals.all()
         val rows = dao.getAll()
@@ -779,6 +782,52 @@ class SyncEngine(
         return Verdict(reupload, missing.keys, missingEverywhere, onNas.count { it !in knownPaths })
     }
 
+    /**
+     * Gives files downloaded by earlier versions their real dates (see [DateRepair]). Rows are saved with the new
+     * dates straight away and keep their `updatedAtMillis`: nothing about the item changed for sync.
+     */
+    private suspend fun repairDates(manifest: ManifestDto, scope: SyncScope, onProgress: (SyncState) -> Unit) {
+        val fixes = try {
+            DateRepair.select(dao.getAll(), manifest.items, mediaStore.createdByThisApp(), scope)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log.warn("Could not check file dates: ${e.message ?: e.javaClass.simpleName}")
+            return
+        }
+        if (fixes.isEmpty()) return
+        var fixed = 0
+        val failures = ArrayList<String>()
+        for ((index, fix) in fixes.withIndex()) {
+            currentCoroutineContext().ensureActive()
+            val row = fix.row
+            onProgress(SyncState.Syncing(index, fixes.size, "Fixing the date of ${row.displayName}", row.isVideo))
+            try {
+                val now = setDate(row.mediaStoreId!!, fix.millis)
+                dao.upsertAll(
+                    listOf(row.copy(dateTakenMillis = now.dateTakenMillis, lastModifiedMillis = now.lastModifiedMillis)),
+                )
+                fixed++
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failures += "${row.displayName}: ${e.message ?: e.javaClass.simpleName}"
+                // If none has worked so far, this device does not allow it: do not try thousands more.
+                if (fixed == 0 && failures.size >= DATE_FAILURES_BEFORE_GIVING_UP) break
+            }
+        }
+        log.info("Fixed the date of $fixed of ${fixes.size} files.")
+        if (failures.isNotEmpty()) {
+            log.warn("Could not fix file dates, for example: ${failures.take(DATE_FAILURES_BEFORE_GIVING_UP).joinToString("; ")}")
+        }
+    }
+
+    private suspend fun setDate(mediaStoreId: Long, millis: Long): ScannedMedia {
+        val now = mediaStore.setModifiedTime(mediaStoreId, millis)
+        if (!DateRepair.matches(now.lastModifiedMillis, millis)) throw IOException("Android kept the old file date")
+        return now
+    }
+
     private sealed interface Fetched {
         data class Ok(val manifest: ManifestDto) : Fetched
         data class Fail(val outcome: SyncOutcome) : Fetched
@@ -1029,6 +1078,17 @@ class SyncEngine(
                 discard("the downloaded file did not match its identity; discarded and will retry.")
                 return
             }
+            var dated: ScannedMedia? = null
+            if (item.dateTakenMillis > 0) {
+                try {
+                    dated = setDate(created.mediaStoreId, item.dateTakenMillis)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // The download itself is good; the next sync tries the date again.
+                    log.warn("Could not set the date of ${item.remotePath}: ${e.message ?: e.javaClass.simpleName}")
+                }
+            }
             save(
                 MediaEntity(
                     contentHash = hash,
@@ -1036,8 +1096,8 @@ class SyncEngine(
                     relativePath = item.relativePath,
                     mimeType = created.mimeType,
                     sizeBytes = created.sizeBytes,
-                    dateTakenMillis = item.dateTakenMillis,
-                    lastModifiedMillis = created.lastModifiedMillis,
+                    dateTakenMillis = dated?.dateTakenMillis ?: item.dateTakenMillis,
+                    lastModifiedMillis = (dated ?: created).lastModifiedMillis,
                     mediaStoreId = created.mediaStoreId,
                     syncState = MediaSyncState.SYNCED,
                     updatedAtMillis = item.updatedAtMillis,
@@ -1223,6 +1283,7 @@ class SyncEngine(
     private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
 
     private companion object {
+        private const val DATE_FAILURES_BEFORE_GIVING_UP = 5
         const val COMMIT_EVERY = 100
         const val COMMIT_INTERVAL_MS = 60_000L
         const val PARALLEL_UPLOADS = 3

@@ -133,6 +133,22 @@ class FakeMediaStoreSource : MediaStoreSource {
     override fun canReadOriginals() = originalsReadable
     override fun openOriginal(mediaStoreId: Long, isVideo: Boolean): InputStream = openForUpload(mediaStoreId, isVideo)
 
+    /** Items the app itself created. */
+    val ownIds = HashSet<Long>()
+    /** When set, setModifiedTime() fails like a device that does not allow it. */
+    var failDates = false
+    var dateAttempts = 0
+
+    override suspend fun createdByThisApp(): Set<Long> = ownIds
+
+    override suspend fun setModifiedTime(mediaStoreId: Long, millis: Long): ScannedMedia {
+        dateAttempts++
+        if (failDates) throw IOException("not allowed")
+        val file = files.first { it.id == mediaStoreId }
+        file.lastModified = millis
+        return file.toScanned()
+    }
+
     override suspend fun createItem(
         relativePath: String,
         displayName: String,
@@ -148,6 +164,7 @@ class FakeMediaStoreSource : MediaStoreSource {
         val name = if (renameOnCreate) "(1) $displayName" else displayName
         val file = FakeFile(nextId++, name, relativePath, bytes, lastModified = 2_000L, isVideo = isVideo, taken = dateTakenMillis)
         files += file
+        ownIds += file.id
         created += relativePath + name
         return file.toScanned()
     }

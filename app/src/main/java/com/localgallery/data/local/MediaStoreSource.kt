@@ -11,6 +11,7 @@ import android.database.ContentObserver
 import android.database.Cursor
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -38,6 +39,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 import kotlinx.coroutines.withContext
 
 /** A photo or video as reported by the system media index. */
@@ -138,6 +142,16 @@ interface MediaStoreSource {
         write: suspend (OutputStream) -> Unit,
     ): ScannedMedia
 
+    /** Ids of the items this app created (its downloads). */
+    suspend fun createdByThisApp(): Set<Long>
+
+    /**
+     * Sets the file's modified time, which galleries show when a file records no capture time of its own, and has
+     * the system re-read it. The bytes are not touched. Returns what the system now reports for the item. Throws
+     * [IOException] if the time could not be set.
+     */
+    suspend fun setModifiedTime(mediaStoreId: Long, millis: Long): ScannedMedia
+
     /** Whether some file, seen by the app or not, already has this name in this folder. */
     fun nameTaken(relativePath: String, displayName: String): Boolean
 
@@ -152,6 +166,8 @@ interface MediaStoreSource {
      */
     fun deleteRequest(items: List<Pair<Long, Boolean>>): IntentSender?
 }
+
+private const val RESCAN_TIMEOUT_MS = 10_000L
 
 private val ISO_6709 = Regex("""^([+-]\d+(?:\.\d+)?)([+-]\d+(?:\.\d+)?)""")
 
@@ -420,6 +436,37 @@ class ContentResolverMediaStoreSource(
             throw t
         }
         queryOne(ContentUris.parseId(uri)) ?: throw IOException("$displayName was created but could not be read back")
+    }
+
+    override suspend fun createdByThisApp(): Set<Long> = withContext(ioDispatcher) {
+        val cursor = resolver.query(
+            MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+            arrayOf(MediaStore.Files.FileColumns._ID),
+            "${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?",
+            arrayOf(appContext.packageName),
+            null,
+        ) ?: throw IOException("MediaStore query returned no cursor")
+        cursor.use { c ->
+            buildSet { while (c.moveToNext()) add(c.getLong(0)) }
+        }
+    }
+
+    override suspend fun setModifiedTime(mediaStoreId: Long, millis: Long): ScannedMedia = withContext(ioDispatcher) {
+        val item = queryOne(mediaStoreId) ?: throw IOException("The file is gone")
+        @Suppress("DEPRECATION") // MediaStore has no way to set a file's date; downloads are on primary storage.
+        val file = File(Environment.getExternalStorageDirectory(), item.relativePath + item.displayName)
+        if (!file.setLastModified(millis)) throw IOException("Android did not allow the file date to be changed")
+        rescan(file)
+        queryOne(mediaStoreId) ?: throw IOException("The file could not be read back")
+    }
+
+    /** Waits until the system index has re-read [file]. */
+    private suspend fun rescan(file: File) {
+        withTimeoutOrNull(RESCAN_TIMEOUT_MS) {
+            suspendCancellableCoroutine<Unit> { continuation ->
+                MediaScannerConnection.scanFile(appContext, arrayOf(file.path), null) { _, _ -> continuation.resume(Unit) }
+            }
+        } ?: throw IOException("Android did not re-read the file")
     }
 
     override fun nameTaken(relativePath: String, displayName: String): Boolean {

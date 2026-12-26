@@ -1843,4 +1843,78 @@ class SyncEngineTest {
         phone.engine.approveMoves(deletesOnly.heldMoves.map { it.key })
         assertEquals(11, completed(phone.sync(nas)).summary.movedLocally)
     }
+
+    // ---- file dates of downloaded files (#75) ----
+
+    /** A photo this app downloaded before it set file dates: the file is dated by the download, not the photo. */
+    private suspend fun Phone.wronglyDated(name: String, seed: Int, ownedByApp: Boolean = true): FakeFile {
+        remotePhoto(name, seed)
+        val file = addFile(name, seed)
+        file.lastModified = 900_000
+        file.taken = 900_000
+        if (ownedByApp) source.ownIds += file.id
+        return file
+    }
+
+    @Test
+    fun `a download gets the date from the NAS index`() = runTest {
+        val phone = phone()
+        remotePhoto("a.jpg", 3)
+
+        phone.sync(nas)
+
+        assertEquals(5_000L, phone.source.files.single().lastModified)
+        assertEquals(5_000L, phone.row("a.jpg").lastModifiedMillis)
+    }
+
+    @Test
+    fun `a download whose date cannot be set is still kept`() = runTest {
+        val phone = phone()
+        remotePhoto("a.jpg", 3)
+        phone.source.failDates = true
+
+        val result = completed(phone.sync(nas))
+
+        assertEquals(1, result.summary.downloaded)
+        assertEquals(MediaSyncState.SYNCED, phone.row("a.jpg").syncState)
+    }
+
+    @Test
+    fun `an earlier download gets its date back without any transfer`() = runTest {
+        val phone = phone()
+        val file = phone.wronglyDated("a.jpg", 3)
+        val revision = nas.manifest.revision
+
+        val result = completed(phone.sync(nas))
+
+        assertEquals(5_000L, file.lastModified)
+        assertEquals(5_000L, phone.row("a.jpg").lastModifiedMillis)
+        assertEquals(0, result.summary.uploaded + result.summary.downloaded)
+        assertEquals(revision, nas.manifest.revision)
+
+        phone.sync(nas)
+        assertEquals(1, phone.source.dateAttempts)
+    }
+
+    @Test
+    fun `a file the app did not create is not touched`() = runTest {
+        val phone = phone()
+        val file = phone.wronglyDated("a.jpg", 3, ownedByApp = false)
+
+        phone.sync(nas)
+
+        assertEquals(900_000L, file.lastModified)
+        assertEquals(0, phone.source.dateAttempts)
+    }
+
+    @Test
+    fun `a device that refuses date changes is not asked for every file`() = runTest {
+        val phone = phone()
+        for (i in 1..12) phone.wronglyDated("p$i.jpg", i + 1)
+        phone.source.failDates = true
+
+        completed(phone.sync(nas))
+
+        assertEquals(5, phone.source.dateAttempts)
+    }
 }
