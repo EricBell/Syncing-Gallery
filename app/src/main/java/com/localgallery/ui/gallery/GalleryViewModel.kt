@@ -42,7 +42,7 @@ import kotlinx.coroutines.launch
 data class FolderChip(val relativePath: String, val name: String, val count: Int)
 
 data class GalleryUiState(
-    val sections: List<MonthSection> = emptyList(),
+    val sections: List<DaySection> = emptyList(),
     val folders: List<FolderChip> = emptyList(),
     /** `relativePath` of the active folder filter, or null for "All". */
     val selectedFolder: String? = null,
@@ -181,7 +181,7 @@ class GalleryViewModel(
     val library: StateFlow<List<MediaItem>> get() = allItems
 
     private data class Browse(
-        val sections: List<MonthSection>,
+        val sections: List<DaySection>,
         val folders: List<FolderChip>,
         val folder: String?,
         val total: Int,
@@ -192,7 +192,7 @@ class GalleryViewModel(
         val effective = folder?.takeIf { f -> albums.any { it.relativePath == f } }
         val filtered = if (effective == null) items else items.filter { it.relativePath == effective }
         Browse(
-            sections = groupByMonth(filtered),
+            sections = groupByDay(filtered),
             folders = albums.map { FolderChip(it.relativePath, it.name, it.itemCount) },
             folder = effective,
             total = items.size,

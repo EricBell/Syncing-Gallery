@@ -74,7 +74,7 @@ import com.localgallery.ui.theme.GalleryIcons
 import com.localgallery.sync.PillAction
 
 /**
- * The Pictures tab: month-grouped grid, folder filter, pull-to-refresh, multi-select shell.
+ * The Pictures tab: day-grouped grid, folder filter, pull-to-refresh, multi-select shell.
  * Stateless; all state lives in [GalleryViewModel].
  */
 @Composable
@@ -200,9 +200,9 @@ private fun MediaGrid(
             item(key = "header-${section.key}", span = { GridItemSpan(maxLineSpan) }) {
                 Text(
                     text = section.label,
-                    fontSize = 26.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 10.dp),
+                    modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 6.dp),
                 )
             }
             items(section.items, key = { it.contentHash }) { item ->
