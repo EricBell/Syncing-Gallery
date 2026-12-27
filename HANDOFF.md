@@ -85,9 +85,9 @@ The owner asked for a plan only. The current share is "primary"; a second NAS sh
 
 ## Current state (2026-12-26)
 
-- **The new phone is the source of truth** for the new NAS share (the "bb phone", SM-S911B; not the owner's own phone). It is on 1.20.0 (1.21.0 is not needed there). Check NAS ran there on 2026-12-26: nothing to re-upload, nothing missing, no unknown files. Its first sync after updating held 26 deletes (videos deleted on the tablet that morning); that phone confirmed them, and they are in the NAS `.trash/`.
+- **The new phone is the source of truth** for the new NAS share (the "bb phone", SM-S911B; not the owner's own phone). It is on 1.21.0 (installed 2026-12-26, not yet opened since). Check NAS ran there on 2026-12-26: nothing to re-upload, nothing missing, no unknown files. Its first sync after updating held 26 deletes (videos deleted on the tablet that morning); that phone confirmed them, and they are in the NAS `.trash/`.
 - **A test album "cadet test"** (`Pictures/cadet test/`) holds one photo from `SdCardBackUp/oldDCIM/Doris retirement luncheon/`; the owner means to move it back with the new picker.
-- **The owner's own phone** ("my phone", SM-S911U1) went from 1.16.0 to 1.20.0; which NAS share it points to is not known.
+- **The owner's own phone** ("my phone", SM-S911U1) is on 1.21.0 (installed 2026-12-26, not yet opened since); which NAS share it points to is not known.
 - **The tablet is the test device** and should mirror the new phone, on 1.21.0: library 5,622 at the last count.
 - **Dates (#75):** `createItem` set only `DATE_TAKEN`, which Android replaces with what the file records, so about 2,000 downloads showed as taken today and every file was dated by its download. Downloads now set the file's modified time from the NAS index (`MediaStoreSource.setModifiedTime`), and each sync repairs files the app created (`sync/DateRepair.kt`; a date only moves earlier). "Date added" stays as the download day. Where the source phone shows a copy date (1,165 files dated 2017-10-20), the tablet matches it. A repair stopped part way writes nothing about it to the sync log; it carries on at the next sync.
 - **Updating the phones** installs over the old version and keeps data. The new phone records some `.MOV` and `.3gp` videos as `video/mp4`; that is now handled on download.
@@ -120,8 +120,8 @@ Stack: Gradle 9.9.4, AGP 9.5.3, Kotlin 2.5.0, compileSdk 37 (minor 2) and target
 
 | Device | Details | Version |
 |---|---|---|
-| Phone (the owner's; "old phone" below) | Samsung SM_S911U1 | 1.20.0 |
-| bb phone ("new phone" below, set up 2026-12-25) | Samsung SM_S911B, Android 17 | 1.20.0 |
+| Phone (the owner's; "old phone" below) | Samsung SM_S911U1 | 1.21.0 |
+| bb phone ("new phone" below, set up 2026-12-25) | Samsung SM_S911B, Android 17 | 1.21.0 |
 | Tablet | Lenovo TB361FU, Android 16 | 1.21.0 |
 
 - Use `~/Android/Sdk/platform-tools/adb` (the system `adb` is older). All three are paired with this machine over **wireless debugging**. `adb mdns services` shows each device's current address and connect port. Pairing again needs the port and 6-digit code from the pairing dialog.
