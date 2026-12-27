@@ -1,6 +1,6 @@
 # Syncing-Gallery: handoff
 
-Updated 2026-12-26, after PR #74. `master` is at `03711df` before this update, app version **1.20.0**. All five milestones in `CLAUDE.md` are built and **there are no open issues**. An archive feature is being planned (see "Planned: archive"). The repo is `EricBell/Syncing-Gallery`. Read `CLAUDE.md` first: it holds the architecture rules, the data contract, the versioning rules and the milestone plan. This file records what has happened since, what is verified, and what comes next.
+Updated 2026-12-26, after PR #76. `master` is at `6f7990b` before this update, app version **1.21.0**. All five milestones in `CLAUDE.md` are built and **there are no open issues**. An archive feature is being planned (see "Planned: archive"). The repo is `EricBell/Syncing-Gallery`. Read `CLAUDE.md` first: it holds the architecture rules, the data contract, the versioning rules and the milestone plan. This file records what has happened since, what is verified, and what comes next.
 
 ## What the app is
 
@@ -55,6 +55,7 @@ A native Android gallery (Kotlin, Compose, Material 3) for one person's phone an
 | 69 | Move to albums: one picker, a remembered current album, Undo (PR #70, 1.18.2) | merged; new album, one-tap move and **Undo confirmed on the tablet** (also back into a `SdCardBackUp/` folder) |
 | 71 | Album picker lists every album and searches by name (PR #72, 1.19.0) | merged, installed on the new phone and the tablet; **not yet confirmed in use** |
 | 73 | Pictures tab groups by day instead of month (PR #74, 1.20.0) | merged, installed on all three devices; no detailed check reported |
+| 75 | Downloaded files kept the download day as their date (PR #76, 1.21.0) | merged, on the tablet; **confirmed**: 5,621 dates repaired, all 5,581 files matched with the new phone show the same day |
 
 ## Open issues
 
@@ -84,10 +85,11 @@ The owner asked for a plan only. The current share is "primary"; a second NAS sh
 
 ## Current state (2026-12-26)
 
-- **The new phone is the source of truth** for the new NAS share (the "bb phone", SM-S911B; not the owner's own phone). It is on 1.20.0. Check NAS ran there on 2026-12-26: nothing to re-upload, nothing missing, no unknown files. Its first sync after updating held 26 deletes (videos deleted on the tablet that morning); that phone confirmed them, and they are in the NAS `.trash/`.
+- **The new phone is the source of truth** for the new NAS share (the "bb phone", SM-S911B; not the owner's own phone). It is on 1.20.0 (1.21.0 is not needed there). Check NAS ran there on 2026-12-26: nothing to re-upload, nothing missing, no unknown files. Its first sync after updating held 26 deletes (videos deleted on the tablet that morning); that phone confirmed them, and they are in the NAS `.trash/`.
 - **A test album "cadet test"** (`Pictures/cadet test/`) holds one photo from `SdCardBackUp/oldDCIM/Doris retirement luncheon/`; the owner means to move it back with the new picker.
 - **The owner's own phone** ("my phone", SM-S911U1) went from 1.16.0 to 1.20.0; which NAS share it points to is not known.
-- **The tablet is the test device**, on 1.20.0: library 5,834 at the last count.
+- **The tablet is the test device** and should mirror the new phone, on 1.21.0: library 5,622 at the last count.
+- **Dates (#75):** `createItem` set only `DATE_TAKEN`, which Android replaces with what the file records, so about 2,000 downloads showed as taken today and every file was dated by its download. Downloads now set the file's modified time from the NAS index (`MediaStoreSource.setModifiedTime`), and each sync repairs files the app created (`sync/DateRepair.kt`; a date only moves earlier). "Date added" stays as the download day. Where the source phone shows a copy date (1,165 files dated 2017-10-20), the tablet matches it. A repair stopped part way writes nothing about it to the sync log; it carries on at the next sync.
 - **Updating the phones** installs over the old version and keeps data. The new phone records some `.MOV` and `.3gp` videos as `video/mp4`; that is now handled on download.
 - **Duplicates:** three copies of one video were matched and two deleted (they are in the NAS `.trash/`). Remove duplicates no longer lists unrelated videos.
 - **NAS cleanup, later:** the owner intends to remove the old share and rename the new one. First check the old share for files the new one lacks, rename it out of the way before deleting it, then change the address on each device. A rename has not been tested with the app.
@@ -106,7 +108,7 @@ The current machine is Linux (Pop!_OS):
 ```bash
 export JAVA_HOME=/usr/lib/jvm/zulu-21-amd64
 export ANDROID_HOME=$HOME/Android/Sdk
-./gradlew assembleDebug testDebugUnitTest   # 340 tests, all passing
+./gradlew assembleDebug testDebugUnitTest   # 348 tests, all passing
 ./gradlew --stop
 ```
 
@@ -120,7 +122,7 @@ Stack: Gradle 9.9.4, AGP 9.5.3, Kotlin 2.5.0, compileSdk 37 (minor 2) and target
 |---|---|---|
 | Phone (the owner's; "old phone" below) | Samsung SM_S911U1 | 1.20.0 |
 | bb phone ("new phone" below, set up 2026-12-25) | Samsung SM_S911B, Android 17 | 1.20.0 |
-| Tablet | Lenovo TB361FU, Android 16 | 1.20.0 |
+| Tablet | Lenovo TB361FU, Android 16 | 1.21.0 |
 
 - Use `~/Android/Sdk/platform-tools/adb` (the system `adb` is older). All three are paired with this machine over **wireless debugging**. `adb mdns services` shows each device's current address and connect port. Pairing again needs the port and 6-digit code from the pairing dialog.
 - "My phone" from the owner means the SM_S911U1. Check `adb -s <serial> shell settings get global device_name` before installing.
@@ -201,8 +203,9 @@ All sync logic is in `sync/`. UI never touches Room, MediaStore or OkHttp.
 
 - **Real phone and NAS:** NAS settings and certificate pinning, test connection, folder selection, upload (the log showed 1626 changes and no problems on 2026-12-24).
 - **Real tablet and NAS (1.3.0 to 1.5.0):** install, NAS setup on port 5001, a large upload, Stop from the app and Resume, three simultaneous upload connections, repair of seven out-of-date records. About 4,200 actions of that upload were still to run when this was written.
-- **Unit tests (340, all passing):** album editing, moving into albums, Undo and picker search, the move limit and preview, album sorting, day grouping, gallery modes, duplicate removal and fingerprint matching, sync progress labels, name conflicts and download types, plus the sync rules in `CLAUDE.md`, scope, Check NAS, delete and move, restore, NAS full, status pill and log, NAS folder listing, Select all, Stop (including after a restart), cut-off upload repair, parallel uploads, out-of-date record repair, and the Details lines.
+- **Unit tests (348, all passing):** downloaded file dates and their repair, album editing, moving into albums, Undo and picker search, the move limit and preview, album sorting, day grouping, gallery modes, duplicate removal and fingerprint matching, sync progress labels, name conflicts and download types, plus the sync rules in `CLAUDE.md`, scope, Check NAS, delete and move, restore, NAS full, status pill and log, NAS folder listing, Select all, Stop (including after a restart), cut-off upload repair, parallel uploads, out-of-date record repair, and the Details lines.
 - **Emulator against a stand-in WebDAV server (before Milestone 4):** first sync, downloads, moves, deletes through the fuse, screen lock and dropped connection, Check NAS.
+- **1.21.0 on the tablet:** setting and keeping file dates with All files access. Not tried without it, or with videos lacking a date in particular.
 - **Since 1.8.0, confirmed on the tablet:** Check duplicates, delete reaching the NAS trash, the likely-duplicates list, the mismatched-type downloads, the one-line toolbar.
 - **Not yet checked on a device:** Compare zoom and video playback; exact duplicate removal; the three name-conflict choices; the image/video sync label; albums sort and jump with the keyboard up; the move preview dialog and its pill; album Rename, Move and Delete; the album picker's search and the full album list; the sync question for an unsynced album; the toolbar on a phone; Stop from the notification; how the real NAS treats a cut-off upload; downloading a NAS-only folder to a second device; NAS-full alert (does the QNAP answer 507?); delete, move and Recently deleted restore on the real NAS; the worker resuming by itself; Check NAS in detail.
 
