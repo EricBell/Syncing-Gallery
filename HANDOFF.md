@@ -1,6 +1,6 @@
 # Syncing-Gallery: handoff
 
-Updated 2026-12-26, after PR #76. `master` is at `6f7990b` before this update, app version **1.21.0**. All five milestones of the original plan are built and **there are no open issues**. An archive feature is being planned (see "Planned: archive"). The repo is `EricBell/Syncing-Gallery`. Read `CLAUDE.md` first: it holds the operating, code, data-safety and versioning rules. This file records what has happened since, what is verified, and what comes next.
+Updated 2026-12-26, after PR #79. `master` is at `9517bae` before this update, app version **1.21.0**. All five milestones of the original plan are built and **there are no open issues**. An archive feature is being planned (see "Planned: archive"). The repo is `EricBell/Syncing-Gallery`. Read `CLAUDE.md` first: it holds the operating, code, data-safety and versioning rules. This file records what has happened since, what is verified, and what comes next.
 
 ## What the app is
 
@@ -55,6 +55,7 @@ A native Android gallery (Kotlin, Compose, Material 3) for one person's phone an
 | 71 | Album picker lists every album and searches by name (PR #72, 1.19.0) | merged, installed on the new phone and the tablet; **not yet confirmed in use** |
 | 73 | Pictures tab groups by day instead of month (PR #74, 1.20.0) | merged, installed on all three devices; no detailed check reported |
 | 75 | Downloaded files kept the download day as their date (PR #76, 1.21.0) | merged, on the tablet; **confirmed**: 5,621 dates repaired, all 5,581 files matched with the new phone show the same day |
+| 77, 78 | README rewritten; `CLAUDE.md` cut to operating, code, data-safety and versioning rules (PR #79) | merged; documentation only, version unchanged; the README's `curl` check was not run against a NAS |
 
 ## Open issues
 
